@@ -32,15 +32,11 @@ analysis = [
     "tifffile==2025.10.16",
     "imageio==2.37.2",
     "imageio-ffmpeg==0.6.0",
-    "Pillow==12.3.0",
+    "Pillow==13.0.0",
     "isx==2.1.0",
     "pynwb==3.1.2",
     "pynapple==0.10.1",
     "beartype==0.22.6",
-    "PyJWT==2.14.0",
-    "tornado==6.5.9",
-    "urllib3==2.8.0",
-    "virtualenv==21.7.13",
 ]
 test = [
     "pytest",

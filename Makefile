@@ -14,7 +14,7 @@ DOCKER_BUILD = docker build . \
 
 # IDEAS CLI is used to execute tools locally
 # It's installed in the project venv, but can be overwritten to a customized local version instead.
-IDEAS_CLI ?= ${VENV}/bin/ideas
+IDEAS_CLI ?= .venv/bin/ideas
 
 # Update the tool specs whenever a new version of a container image is created
 TOOL_SPECS := $(wildcard .ideas/*/tool_spec.json)
@@ -30,7 +30,7 @@ clean:
 	-docker rmi ${IMAGE_TAG}-test
 
 clean-venv:
-	rm -rf $(VENV)
+	rm -rf .venv
 
 validate-ideas-cli:
 	@test -f ${IDEAS_CLI} || { echo "Error: IDEAS CLI not found. Ensure you have run 'make venv', or override and use your own install of the cli by specifying a value for IDEAS_CLI when executing make commands"; exit 1; }
@@ -49,7 +49,7 @@ setup: venv set-hooks
 
 # Builds docker image
 # Installs necessary software dependencies for source code
-build: venv
+build:
 	$(DOCKER_BUILD) \
 		--target ${TARGET}
 	docker tag ${LATEST_IMAGE_TAG} ${IMAGE_TAG}
@@ -58,7 +58,7 @@ build: venv
 	mv $(f).tmp $(f);)
 
 # Builds docker image checking security vulnerabilities
-security: venv
+security:
 	$(DOCKER_BUILD) \
 		--target final
 
@@ -72,8 +72,14 @@ test: build
 	docker run \
 		--platform ${PLATFORM} \
 		--rm \
+		-v $(PWD)/analysis:/ideas/analysis:ro \
+		-v $(PWD)/converters:/ideas/converters:ro \
+		-v $(PWD)/utils:/ideas/utils:ro \
+		-v $(PWD)/tests:/ideas/tests:ro \
+		-v $(PWD)/pyproject.toml:/ideas/pyproject.toml:ro \
+		-v $(PWD)/data:/ideas/data \
 		${IMAGE_TAG} \
-		/ideas/venv/bin/python -m pytest ${TEST_ARGS}
+		python -m pytest ${TEST_ARGS}
 
 # Applies linter on source code
 ruff: venv
@@ -91,18 +97,21 @@ ruff-check: venv
 
 # Run a tool in the repo
 # Specify the tool key to run
-run: build validate-ideas-cli
+run: venv validate-ideas-cli build
 	${IDEAS_CLI} tools run $(tool) -s -c -n
 
-SEP="============================================================="
+# Build docker image, ensuring venv is up-to-date
+build-all: venv build
+
+# Test tools, ensuring venv is up-to-date
+test-all: venv build test
 
 # Run all tools in the repo consecutively
-run-all: build validate-ideas-cli
+run-all: venv validate-ideas-cli build
 	@set -e; \
 	for f in .ideas/*/; do \
-		echo $(SEP); \
+		echo "============================================================="; \
 		${IDEAS_CLI} tools run -s -c -n "$$(basename "$$f")"; \
-		echo $(SEP); \
 	done
 
 run-all-clean: clean-venv venv run-all
