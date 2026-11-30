@@ -1,5 +1,7 @@
 import os
 import re
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -221,6 +223,7 @@ def test_converter_invalid_inputs(params):
     ],
 )
 def test_converter_with_hardware_counter_valid_inputs(
+    tmp_path,
     annotations_files,
     cell_set_files,
     time_offsets,
@@ -230,10 +233,15 @@ def test_converter_with_hardware_counter_valid_inputs(
 ):
     """Tests the basic converter."""
 
+    # make tmp copies of the input annotations file as .to_csv() requires write permissions
+    annotations_files_cp = [tmp_path / Path(f).name for f in annotations_files]
+    for f, c in zip(annotations_files, annotations_files_cp):
+        shutil.copy(f, c)
+
     tmp_annotations_files = []
     input_dfs = []
     for annotations_file, cell_set_file, time_offset in zip(
-        annotations_files, cell_set_files, time_offsets
+        annotations_files_cp, cell_set_files, time_offsets
     ):
         # read the start tsc of the cell set
         start_tsc = _get_start_tsc_from_isxd_metadata(cell_set_file)

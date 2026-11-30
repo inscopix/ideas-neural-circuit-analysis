@@ -77,7 +77,7 @@ test: build
 		-v $(PWD)/utils:/ideas/utils:ro \
 		-v $(PWD)/tests:/ideas/tests:ro \
 		-v $(PWD)/pyproject.toml:/ideas/pyproject.toml:ro \
-		-v $(PWD)/data:/ideas/data \
+		-v $(PWD)/data:/ideas/data:ro \
 		${IMAGE_TAG} \
 		python -m pytest ${TEST_ARGS}
 
