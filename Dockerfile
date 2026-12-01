@@ -1,6 +1,6 @@
 # ========================== Base stage for all other build stages ===========================
 # Defines environment variables and installs packages necessary across all build stages
-FROM public.ecr.aws/docker/library/python:3.13.12-slim-bookworm AS base
+FROM public.ecr.aws/docker/library/python:3.13.12-slim-trixie AS base
 
 # Standard env variables for debian and python based docker image
 ENV LANG=C.UTF-8

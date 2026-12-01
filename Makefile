@@ -104,7 +104,7 @@ run: venv validate-ideas-cli build
 build-all: venv build
 
 # Test tools, ensuring venv is up-to-date
-test-all: venv build test
+test-all: venv test
 
 # Run all tools in the repo consecutively
 run-all: venv validate-ideas-cli build
