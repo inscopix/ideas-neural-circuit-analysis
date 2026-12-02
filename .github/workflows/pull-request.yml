@@ -5,27 +5,34 @@ on:
     branches: ["main"]
   pull_request:
     # trigger all branches
+
+permissions:
+  contents: read
+
 jobs:
   pull-request-checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@v6
+      with:
+          persist-credentials: false
     - name: Set up Python 3.13
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v6.0.0
       with:
         python-version: '3.13.12'
     # Setup uv and handle caching
     - name: Setup uv
-      uses: astral-sh/setup-uv@v7
+      uses: astral-sh/setup-uv@v8.0.0
       with:
-        version: '0.10.11'
+        version: '0.11.2'
         # Caches the uv executable and its internal cache directories
-        enable-cache: true
-        cache-dependency-blob: |
-          pyproject.toml
+        cache-dependency-glob: "uv.lock"
     # Create a virtual environment and install dependencies
+    # First check to ensure uv.lock is synced with pyproject.toml
+    # Fail check otherwise to ensure user updates lock file locally
     - name: Setup venv
-      run: make venv
+      run: uv lock --check && make venv
     - name: Check code formatting
       run: make ruff-check
     - name: Check unit tests

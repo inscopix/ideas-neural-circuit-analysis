@@ -1,27 +1,26 @@
-.PHONY:  clean clean-venv venv set-hooks setup build test ruff ruff-check run run-all
+.PHONY:  clean clean-venv validate-ideas-cli venv set-hooks setup build security test ruff ruff-check run run-all run-all-clean
 
-IMAGE_REPO=platform
-IMAGE_NAME=neural-analysis
-LABEL=$(shell cat .ideas/images_spec.json | jq -r ".[0].label")
-IMAGE_TAG=${IMAGE_REPO}/${IMAGE_NAME}:${LABEL}
-LATEST_IMAGE_TAG=${IMAGE_REPO}/${IMAGE_NAME}:latest
-PLATFORM=linux/amd64
-ifndef TARGET
-	TARGET=final
-endif
-
-# Define envs for virtualenv
-ROOT_DIR := $(shell dirname $(shell readlink -f $(firstword $(MAKEFILE_LIST))))
-VENV = $(ROOT_DIR)/.venv
+# Docker image build constants
+IMAGE_REPO := platform
+IMAGE_NAME := neural-analysis
+LABEL := $(shell jq -r '.[0].label' .ideas/images_spec.json)
+IMAGE_TAG := ${IMAGE_REPO}/${IMAGE_NAME}:${LABEL}
+LATEST_IMAGE_TAG := ${IMAGE_REPO}/${IMAGE_NAME}:latest
+PLATFORM := linux/amd64
+TARGET ?= final
+DOCKER_BUILD = docker build . \
+	--platform $(PLATFORM) \
+	-t $(LATEST_IMAGE_TAG)
 
 # IDEAS CLI is used to execute tools locally
 # It's installed in the project venv, but can be overwritten to a customized local version instead.
-ifndef IDEAS_CLI
-	IDEAS_CLI=${VENV}/bin/ideas
-endif
+IDEAS_CLI ?= .venv/bin/ideas
 
 # Update the tool specs whenever a new version of a container image is created
-TOOL_SPECS=${shell ls -d .ideas/*/tool_spec.json}
+TOOL_SPECS := $(wildcard .ideas/*/tool_spec.json)
+
+# Determine if there's a lockfile to track changes from
+LOCKFILE := $(wildcard uv.lock)
 
 .DEFAULT_GOAL := build
 
@@ -31,17 +30,16 @@ clean:
 	-docker rmi ${IMAGE_TAG}-test
 
 clean-venv:
-	rm -rf $(VENV)
+	rm -rf .venv
 
 validate-ideas-cli:
 	@test -f ${IDEAS_CLI} || { echo "Error: IDEAS CLI not found. Ensure you have run 'make venv', or override and use your own install of the cli by specifying a value for IDEAS_CLI when executing make commands"; exit 1; }
 
-venv: .venv/touchfile
-
-.venv/touchfile: pyproject.toml
-	test -d $(VENV) || uv venv
+.venv/touchfile: .python-version pyproject.toml $(LOCKFILE)
 	uv sync --no-install-project --only-group dev
-	touch $(VENV)/touchfile
+	touch $@
+
+venv: .venv/touchfile
 
 set-hooks: venv .pre-commit-config.yaml
 	@echo "Installing pre-commit hooks"
@@ -52,16 +50,17 @@ setup: venv set-hooks
 # Builds docker image
 # Installs necessary software dependencies for source code
 build:
-	docker build . -t $(LATEST_IMAGE_TAG) \
-		--platform ${PLATFORM} \
+	$(DOCKER_BUILD) \
 		--target ${TARGET}
 	docker tag ${LATEST_IMAGE_TAG} ${IMAGE_TAG}
-	@$(foreach f, $(TOOL_SPECS), jq --indent 4 '.container_image.label = "${LABEL}"' $(f) > tmp.json && mv tmp.json ${f};)\
+	@$(foreach f,$(TOOL_SPECS),\
+	jq --indent 4 '.container_image.label = "$(LABEL)"' $(f) > $(f).tmp && \
+	mv $(f).tmp $(f);)
 
 # Builds docker image checking security vulnerabilities
 security:
-	docker build . -t $(LATEST_IMAGE_TAG) \
-		--platform ${PLATFORM}
+	$(DOCKER_BUILD) \
+		--target final
 
 # Runs unit tests in docker image
 # Used in automated pr checks on github
@@ -73,8 +72,14 @@ test: build
 	docker run \
 		--platform ${PLATFORM} \
 		--rm \
+		-v $(PWD)/analysis:/ideas/analysis:ro \
+		-v $(PWD)/converters:/ideas/converters:ro \
+		-v $(PWD)/utils:/ideas/utils:ro \
+		-v $(PWD)/tests:/ideas/tests:ro \
+		-v $(PWD)/pyproject.toml:/ideas/pyproject.toml:ro \
+		-v $(PWD)/data:/ideas/data:ro \
 		${IMAGE_TAG} \
-		python3 -m pytest ${TEST_ARGS}
+		python -m pytest ${TEST_ARGS}
 
 # Applies linter on source code
 ruff: venv
@@ -92,13 +97,21 @@ ruff-check: venv
 
 # Run a tool in the repo
 # Specify the tool key to run
-run: build validate-ideas-cli
+run: venv validate-ideas-cli build
 	${IDEAS_CLI} tools run $(tool) -s -c -n
 
-run-all: build validate-ideas-cli
+# Build docker image, ensuring venv is up-to-date
+build-all: venv build
+
+# Test tools, ensuring venv is up-to-date
+test-all: venv test
+
+# Run all tools in the repo consecutively
+run-all: venv validate-ideas-cli build
 	@set -e; \
 	for f in .ideas/*/; do \
+		echo "============================================================="; \
 		${IDEAS_CLI} tools run -s -c -n "$$(basename "$$f")"; \
 	done
 
-run-all-fresh: clean-venv venv run-all
+run-all-clean: clean-venv venv run-all
