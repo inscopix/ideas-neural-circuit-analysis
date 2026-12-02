@@ -1,12 +1,12 @@
 {
     "key": "population_activity",
     "name": "Compare Neural Activity Across States",
-    "version": "6.0.9",
+    "version": "6.0.10",
     "description": "Measure population activity during two states",
     "schema_version": "3.0.0",
     "container_image": {
         "repository": "platform/neural-analysis",
-        "label": "1.0.4"
+        "label": "2.0.0"
     },
     "command": {
         "file_path": "analysis/population_activity.py",

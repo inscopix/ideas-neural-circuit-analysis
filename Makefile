@@ -57,6 +57,16 @@ build:
 	jq --indent 4 '.container_image.label = "$(LABEL)"' $(f) > $(f).tmp && \
 	mv $(f).tmp $(f);)
 
+# Bump the patch number of all tool versions
+# Useful after updating the image version
+bump-patch:
+	@$(foreach f,$(TOOL_SPECS), \
+		echo "Bumping $(f)"; \
+		tmp=$$(mktemp); \
+		jq --indent 4 '.version |= (split(".") | .[2] = ((.[2]|tonumber)+1|tostring) | join("."))' \
+			$(f) > $$tmp && mv $$tmp $(f); \
+	)
+
 # Builds docker image checking security vulnerabilities
 security:
 	$(DOCKER_BUILD) \
