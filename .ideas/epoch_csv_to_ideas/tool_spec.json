@@ -4,7 +4,7 @@
     "schema_version": "3.0.0",
     "container_image": {
         "repository": "platform/neural-analysis",
-        "label": "1.0.4"
+        "label": "2.0.0"
     },
     "command": {
         "file_path": "converters/sync_annotations.py",
@@ -101,5 +101,5 @@
     },
     "description": "Synchronize annotations in an state-based TSV or CSV file, where each row is an state, to ISXD cell set file(s)",
     "visibility": "public",
-    "version": "3.0.0"
+    "version": "3.0.1"
 }
