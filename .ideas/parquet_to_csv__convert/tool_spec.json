@@ -4,7 +4,7 @@
     "schema_version": "3.0.0",
     "container_image": {
         "repository": "platform/neural-analysis",
-        "label": "1.0.4"
+        "label": "2.0.0"
     },
     "command": {
         "file_path": "converters/parquet_to_csv.py",
@@ -43,5 +43,5 @@
     },
     "description": "Convert an experiment annotations file from Parquet to CSV format",
     "visibility": "public",
-    "version": "2.0.0"
+    "version": "2.0.1"
 }
